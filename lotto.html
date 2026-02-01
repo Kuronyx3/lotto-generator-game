@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>로또 게임</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #ffd700;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 0 0 10px #ffd700, 0 0 20px #ffd700; }
+            to { text-shadow: 0 0 20px #ffd700, 0 0 30px #ff8c00, 0 0 40px #ff8c00; }
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s;
+        }
+
+        .panel:hover {
+            transform: translateY(-2px);
+        }
+
+        .panel h2 {
+            color: #ffd700;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+
+        /* 사운드 토글 */
+        .sound-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            z-index: 1000;
+            transition: all 0.3s;
+        }
+
+        .sound-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        /* 잔액 표시 */
+        .balance {
+            text-align: center;
+            color: #4caf50;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .balance.low {
+            color: #f44336;
+            animation: pulse 0.5s ease-in-out;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        /* 번호 선택판 */
+        .number-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .number-btn {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .number-btn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s;
+        }
+
+        .number-btn:active::after {
+            width: 100%;
+            height: 100%;
+        }
+
+        .number-btn:hover {
+            transform: scale(1.15);
+            border-color: #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+
+        .number-btn.selected {
+            color: white;
+            border: none;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            animation: pop 0.3s ease;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+
+        .number-btn.selected.range-1-10 { background: linear-gradient(145deg, #ffc107, #ff9800); }
+        .number-btn.selected.range-11-20 { background: linear-gradient(145deg, #2196f3, #1565c0); }
+        .number-btn.selected.range-21-30 { background: linear-gradient(145deg, #f44336, #c62828); }
+        .number-btn.selected.range-31-40 { background: linear-gradient(145deg, #9c27b0, #6a1b9a); }
+        .number-btn.selected.range-41-45 { background: linear-gradient(145deg, #4caf50, #2e7d32); }
+
+        /* 선택된 번호 표시 */
+        .selected-display {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .selected-slot {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+        }
+
+        .selected-slot.filled {
+            border: none;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3),
+                        inset 0 -3px 8px rgba(0, 0, 0, 0.2),
+                        inset 0 3px 8px rgba(255, 255, 255, 0.2);
+            animation: slotFill 0.3s ease;
+        }
+
+        @keyframes slotFill {
+            0% { transform: scale(0) rotate(180deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .selected-slot.filled.range-1-10 { background: linear-gradient(145deg, #ffc107, #ff9800); }
+        .selected-slot.filled.range-11-20 { background: linear-gradient(145deg, #2196f3, #1565c0); }
+        .selected-slot.filled.range-21-30 { background: linear-gradient(145deg, #f44336, #c62828); }
+        .selected-slot.filled.range-31-40 { background: linear-gradient(145deg, #9c27b0, #6a1b9a); }
+        .selected-slot.filled.range-41-45 { background: linear-gradient(145deg, #4caf50, #2e7d32); }
+
+        /* 버튼들 */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        button:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(145deg, #ffd700, #ffaa00);
+            color: #1a1a2e;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 25px rgba(255, 215, 0, 0.6);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* 당첨 번호 표시 */
+        .winning-numbers {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            min-height: 80px;
+        }
+
+        .winning-ball {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: white;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3),
+                        inset 0 -5px 10px rgba(0, 0, 0, 0.2),
+                        inset 0 5px 10px rgba(255, 255, 255, 0.2);
+            opacity: 0;
+            transform: scale(0) rotate(180deg);
+            transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        .winning-ball.show {
+            opacity: 1;
+            transform: scale(1) rotate(0deg);
+        }
+
+        .winning-ball.bounce {
+            animation: ballBounce 0.6s ease;
+        }
+
+        @keyframes ballBounce {
+            0% { transform: scale(0) rotate(180deg) translateY(-100px); }
+            60% { transform: scale(1.2) rotate(0deg) translateY(10px); }
+            80% { transform: scale(0.9) rotate(0deg) translateY(-5px); }
+            100% { transform: scale(1) rotate(0deg) translateY(0); }
+        }
+
+        .winning-ball.range-1-10 { background: linear-gradient(145deg, #ffc107, #ff9800); }
+        .winning-ball.range-11-20 { background: linear-gradient(145deg, #2196f3, #1565c0); }
+        .winning-ball.range-21-30 { background: linear-gradient(145deg, #f44336, #c62828); }
+        .winning-ball.range-31-40 { background: linear-gradient(145deg, #9c27b0, #6a1b9a); }
+        .winning-ball.range-41-45 { background: linear-gradient(145deg, #4caf50, #2e7d32); }
+
+        .winning-ball.placeholder {
+            background: rgba(255, 255, 255, 0.1);
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .plus-sign {
+            color: #ffd700;
+            font-size: 2rem;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .plus-sign.show {
+            opacity: 1;
+        }
+
+        .bonus-section {
+            text-align: center;
+        }
+
+        .bonus-label {
+            color: #aaa;
+            font-size: 0.8rem;
+            margin-top: 5px;
+        }
+
+        /* 결과 표시 */
+        .result {
+            text-align: center;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+            animation: resultReveal 0.5s ease;
+        }
+
+        @keyframes resultReveal {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .result.win {
+            background: linear-gradient(145deg, rgba(255, 215, 0, 0.3), rgba(255, 170, 0, 0.3));
+            border: 2px solid #ffd700;
+            animation: resultReveal 0.5s ease, winGlow 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes winGlow {
+            from { box-shadow: 0 0 20px rgba(255, 215, 0, 0.5); }
+            to { box-shadow: 0 0 40px rgba(255, 215, 0, 0.8), 0 0 60px rgba(255, 140, 0, 0.5); }
+        }
+
+        .result.lose {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .result h3 {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+        }
+
+        .result.win h3 {
+            color: #ffd700;
+        }
+
+        .result.lose h3 {
+            color: #aaa;
+        }
+
+        .result p {
+            color: #ccc;
+            font-size: 1.1rem;
+        }
+
+        .prize {
+            color: #4caf50;
+            font-size: 2rem;
+            font-weight: bold;
+            margin-top: 10px;
+            animation: prizeCount 0.5s ease;
+        }
+
+        @keyframes prizeCount {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* 티켓 목록 */
+        .tickets {
+            margin-top: 15px;
+        }
+
+        .ticket {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            animation: ticketAdd 0.3s ease;
+        }
+
+        @keyframes ticketAdd {
+            from { transform: translateX(-20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .ticket-numbers {
+            display: flex;
+            gap: 5px;
+            flex: 1;
+        }
+
+        .ticket-num {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: white;
+            transition: all 0.3s;
+        }
+
+        .ticket-num.match {
+            box-shadow: 0 0 0 3px #ffd700, 0 0 15px #ffd700;
+            animation: matchPulse 0.5s ease infinite alternate;
+        }
+
+        .ticket-num.bonus-match {
+            box-shadow: 0 0 0 3px #00ff00, 0 0 15px #00ff00;
+            animation: matchPulse 0.5s ease infinite alternate;
+        }
+
+        @keyframes matchPulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+        .ticket-num.range-1-10 { background: linear-gradient(145deg, #ffc107, #ff9800); }
+        .ticket-num.range-11-20 { background: linear-gradient(145deg, #2196f3, #1565c0); }
+        .ticket-num.range-21-30 { background: linear-gradient(145deg, #f44336, #c62828); }
+        .ticket-num.range-31-40 { background: linear-gradient(145deg, #9c27b0, #6a1b9a); }
+        .ticket-num.range-41-45 { background: linear-gradient(145deg, #4caf50, #2e7d32); }
+
+        .ticket-remove {
+            background: none;
+            border: none;
+            color: #f44336;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 5px;
+            transition: transform 0.2s;
+        }
+
+        .ticket-remove:hover {
+            transform: scale(1.2);
+        }
+
+        .ticket-result {
+            font-weight: bold;
+            min-width: 80px;
+            text-align: right;
+        }
+
+        .ticket-result.win { color: #ffd700; }
+        .ticket-result.lose { color: #666; }
+
+        /* 통계 */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            text-align: center;
+        }
+
+        .stat-item {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            transition: transform 0.3s;
+        }
+
+        .stat-item:hover {
+            transform: scale(1.05);
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #ffd700;
+        }
+
+        .stat-value.positive { color: #4caf50; }
+        .stat-value.negative { color: #f44336; }
+
+        .stat-label {
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        /* Confetti */
+        .confetti-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            overflow: hidden;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            opacity: 0;
+        }
+
+        /* 화면 흔들림 */
+        .shake {
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        /* 드럼롤 효과 */
+        .drumroll .winning-ball.placeholder {
+            animation: drumrollShake 0.1s ease infinite;
+        }
+
+        @keyframes drumrollShake {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+
+        @media (max-width: 600px) {
+            .number-grid {
+                grid-template-columns: repeat(7, 1fr);
+                gap: 5px;
+            }
+            .number-btn {
+                font-size: 0.85rem;
+            }
+            .winning-ball {
+                width: 45px;
+                height: 45px;
+                font-size: 1.1rem;
+            }
+            .stats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="sound-toggle" onclick="toggleSound()" id="sound-btn">🔊</button>
+
+    <div class="confetti-container" id="confetti-container"></div>
+
+    <div class="container" id="main-container">
+        <h1>🎰 LOTTO 6/45 🎰</h1>
+
+        <!-- 잔액 -->
+        <div class="panel">
+            <div class="balance" id="balance-display">
+                잔액: <span id="balance">100,000</span>원
+            </div>
+        </div>
+
+        <!-- 번호 선택 -->
+        <div class="panel">
+            <h2>번호 선택 (6개)</h2>
+
+            <div class="selected-display" id="selected-display">
+                <div class="selected-slot"></div>
+                <div class="selected-slot"></div>
+                <div class="selected-slot"></div>
+                <div class="selected-slot"></div>
+                <div class="selected-slot"></div>
+                <div class="selected-slot"></div>
+            </div>
+
+            <div class="number-grid" id="number-grid"></div>
+
+            <div class="btn-group">
+                <button class="btn-secondary" onclick="autoSelect()">🎲 자동 선택</button>
+                <button class="btn-secondary" onclick="clearSelection()">🗑️ 초기화</button>
+                <button class="btn-primary" onclick="addTicket()" id="add-ticket-btn" disabled>
+                    🎫 티켓 추가 (1,000원)
+                </button>
+            </div>
+
+            <!-- 티켓 목록 -->
+            <div class="tickets" id="tickets"></div>
+        </div>
+
+        <!-- 추첨 -->
+        <div class="panel" id="draw-panel">
+            <h2>당첨 번호</h2>
+
+            <div class="winning-numbers" id="winning-numbers">
+                <div class="winning-ball placeholder" id="win1">?</div>
+                <div class="winning-ball placeholder" id="win2">?</div>
+                <div class="winning-ball placeholder" id="win3">?</div>
+                <div class="winning-ball placeholder" id="win4">?</div>
+                <div class="winning-ball placeholder" id="win5">?</div>
+                <div class="winning-ball placeholder" id="win6">?</div>
+                <div class="plus-sign" id="plus">+</div>
+                <div class="bonus-section">
+                    <div class="winning-ball placeholder" id="win-bonus">?</div>
+                    <div class="bonus-label">보너스</div>
+                </div>
+            </div>
+
+            <div class="btn-group" style="margin-top: 20px;">
+                <button class="btn-primary" onclick="draw()" id="draw-btn" disabled>
+                    🎯 추첨하기
+                </button>
+                <button class="btn-secondary" onclick="resetGame()">🔄 새 게임</button>
+            </div>
+
+            <!-- 결과 -->
+            <div class="result" id="result"></div>
+        </div>
+
+        <!-- 통계 -->
+        <div class="panel">
+            <h2>📊 통계</h2>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-games">0</div>
+                    <div class="stat-label">총 게임</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-spent">0</div>
+                    <div class="stat-label">총 지출</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="stat-won">0</div>
+                    <div class="stat-label">총 당첨금</div>
+                </div>
+            </div>
+            <div style="text-align: center; margin-top: 15px;">
+                <span style="color: #888;">순이익: </span>
+                <span id="stat-profit" class="stat-value">0</span>원
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 오디오 컨텍스트
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // 사운드 토글
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-btn').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        // 사운드 생성 함수들
+        function playClick() {
+            if (!soundEnabled) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.value = 600;
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialDecayTo = 0.01;
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playSelect() {
+            if (!soundEnabled) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.value = 800;
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.15);
+        }
+
+        function playDeselect() {
+            if (!soundEnabled) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.value = 400;
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playTicketAdd() {
+            if (!soundEnabled) return;
+            initAudio();
+            [523, 659, 784].forEach((freq, i) => {
+                setTimeout(() => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.frequency.value = freq;
+                    osc.type = 'sine';
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                    osc.start(audioCtx.currentTime);
+                    osc.stop(audioCtx.currentTime + 0.15);
+                }, i * 80);
+            });
+        }
+
+        function playBallDrop() {
+            if (!soundEnabled) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.3);
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        function playDrumroll() {
+            if (!soundEnabled) return;
+            initAudio();
+            const duration = 2;
+            const interval = 50;
+            let count = 0;
+            const drumInterval = setInterval(() => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.value = 150 + Math.random() * 100;
+                osc.type = 'triangle';
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+                osc.start(audioCtx.currentTime);
+                osc.stop(audioCtx.currentTime + 0.05);
+                count++;
+                if (count > duration * 1000 / interval) {
+                    clearInterval(drumInterval);
+                }
+            }, interval);
+            return drumInterval;
+        }
+
+        function playWin(rank) {
+            if (!soundEnabled) return;
+            initAudio();
+
+            // 팡파레
+            const notes = rank === 1
+                ? [523, 659, 784, 1047, 784, 1047]  // 1등 화려한 팡파레
+                : [523, 659, 784, 659, 784];  // 일반 당첨
+
+            notes.forEach((freq, i) => {
+                setTimeout(() => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.frequency.value = freq;
+                    osc.type = 'square';
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.start(audioCtx.currentTime);
+                    osc.stop(audioCtx.currentTime + 0.3);
+                }, i * 150);
+            });
+        }
+
+        function playLose() {
+            if (!soundEnabled) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.5);
+            osc.type = 'sawtooth';
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        // Confetti 효과
+        function createConfetti() {
+            const container = document.getElementById('confetti-container');
+            const colors = ['#ffd700', '#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#ff9800', '#e91e63'];
+
+            for (let i = 0; i < 150; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + '%';
+                    confetti.style.top = '-10px';
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+
+                    const size = Math.random() * 10 + 5;
+                    confetti.style.width = size + 'px';
+                    confetti.style.height = size + 'px';
+                    confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+
+                    container.appendChild(confetti);
+
+                    const duration = Math.random() * 3 + 2;
+                    const xEnd = (Math.random() - 0.5) * 200;
+
+                    confetti.animate([
+                        { top: '-10px', left: confetti.style.left, opacity: 1, transform: `rotate(0deg)` },
+                        { top: '100vh', left: `calc(${confetti.style.left} + ${xEnd}px)`, opacity: 0, transform: `rotate(${Math.random() * 720}deg)` }
+                    ], {
+                        duration: duration * 1000,
+                        easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
+                    }).onfinish = () => confetti.remove();
+                }, i * 20);
+            }
+        }
+
+        // 게임 상태
+        let balance = 100000;
+        let selectedNumbers = [];
+        let tickets = [];
+        let winningNumbers = [];
+        let bonusNumber = 0;
+        let isDrawn = false;
+        let isDrawing = false;
+
+        // 통계
+        let stats = {
+            games: 0,
+            spent: 0,
+            won: 0
+        };
+
+        // 당첨금
+        const prizes = {
+            1: 2000000000,
+            2: 50000000,
+            3: 1500000,
+            4: 50000,
+            5: 5000
+        };
+
+        // 초기화
+        function init() {
+            createNumberGrid();
+            updateDisplay();
+        }
+
+        // 번호판 생성
+        function createNumberGrid() {
+            const grid = document.getElementById('number-grid');
+            for (let i = 1; i <= 45; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'number-btn';
+                btn.textContent = i;
+                btn.onclick = () => toggleNumber(i);
+                btn.id = `num-${i}`;
+                grid.appendChild(btn);
+            }
+        }
+
+        function getRangeClass(num) {
+            if (num <= 10) return 'range-1-10';
+            if (num <= 20) return 'range-11-20';
+            if (num <= 30) return 'range-21-30';
+            if (num <= 40) return 'range-31-40';
+            return 'range-41-45';
+        }
+
+        function toggleNumber(num) {
+            if (isDrawn || isDrawing) return;
+
+            const index = selectedNumbers.indexOf(num);
+            if (index > -1) {
+                selectedNumbers.splice(index, 1);
+                playDeselect();
+            } else if (selectedNumbers.length < 6) {
+                selectedNumbers.push(num);
+                playSelect();
+            }
+            updateDisplay();
+        }
+
+        function autoSelect() {
+            if (isDrawn || isDrawing) return;
+
+            selectedNumbers = [];
+            while (selectedNumbers.length < 6) {
+                const num = Math.floor(Math.random() * 45) + 1;
+                if (!selectedNumbers.includes(num)) {
+                    selectedNumbers.push(num);
+                }
+            }
+            playTicketAdd();
+            updateDisplay();
+        }
+
+        function clearSelection() {
+            if (isDrawn || isDrawing) return;
+            selectedNumbers = [];
+            playClick();
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            // 번호 버튼 상태
+            for (let i = 1; i <= 45; i++) {
+                const btn = document.getElementById(`num-${i}`);
+                btn.classList.remove('selected', 'range-1-10', 'range-11-20', 'range-21-30', 'range-31-40', 'range-41-45');
+                if (selectedNumbers.includes(i)) {
+                    btn.classList.add('selected', getRangeClass(i));
+                }
+            }
+
+            // 선택된 번호 표시
+            const sorted = [...selectedNumbers].sort((a, b) => a - b);
+            const slots = document.querySelectorAll('.selected-slot');
+            slots.forEach((slot, i) => {
+                slot.className = 'selected-slot';
+                if (sorted[i]) {
+                    slot.textContent = sorted[i];
+                    slot.classList.add('filled', getRangeClass(sorted[i]));
+                } else {
+                    slot.textContent = '';
+                }
+            });
+
+            // 버튼 활성화
+            document.getElementById('add-ticket-btn').disabled = selectedNumbers.length !== 6 || balance < 1000 || isDrawn || isDrawing;
+            document.getElementById('draw-btn').disabled = tickets.length === 0 || isDrawn || isDrawing;
+
+            // 잔액 표시
+            document.getElementById('balance').textContent = balance.toLocaleString();
+            const balanceDisplay = document.getElementById('balance-display');
+            if (balance < 5000) {
+                balanceDisplay.classList.add('low');
+            } else {
+                balanceDisplay.classList.remove('low');
+            }
+
+            renderTickets();
+
+            // 통계
+            document.getElementById('stat-games').textContent = stats.games;
+            document.getElementById('stat-spent').textContent = stats.spent.toLocaleString();
+            document.getElementById('stat-won').textContent = stats.won.toLocaleString();
+
+            const profit = stats.won - stats.spent;
+            const profitEl = document.getElementById('stat-profit');
+            profitEl.textContent = profit.toLocaleString();
+            profitEl.className = 'stat-value ' + (profit >= 0 ? 'positive' : 'negative');
+        }
+
+        function addTicket() {
+            if (selectedNumbers.length !== 6 || balance < 1000 || isDrawn || isDrawing) return;
+
+            const sorted = [...selectedNumbers].sort((a, b) => a - b);
+            tickets.push([...sorted]);
+            balance -= 1000;
+            selectedNumbers = [];
+            playTicketAdd();
+            updateDisplay();
+        }
+
+        function renderTickets() {
+            const container = document.getElementById('tickets');
+
+            if (tickets.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = tickets.map((ticket, i) => {
+                const nums = ticket.map(n => {
+                    let extraClass = '';
+                    if (isDrawn) {
+                        if (winningNumbers.includes(n)) extraClass = ' match';
+                        else if (n === bonusNumber) extraClass = ' bonus-match';
+                    }
+                    return `<div class="ticket-num ${getRangeClass(n)}${extraClass}">${n}</div>`;
+                }).join('');
+
+                let resultHtml = '';
+                if (isDrawn) {
+                    const result = checkTicket(ticket);
+                    if (result.rank) {
+                        resultHtml = `<span class="ticket-result win">${result.rank}등! 🎉</span>`;
+                    } else {
+                        resultHtml = `<span class="ticket-result lose">낙첨</span>`;
+                    }
+                } else {
+                    resultHtml = `<button class="ticket-remove" onclick="removeTicket(${i})">✕</button>`;
+                }
+
+                return `
+                    <div class="ticket">
+                        <div class="ticket-numbers">${nums}</div>
+                        ${resultHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function removeTicket(index) {
+            if (isDrawn || isDrawing) return;
+            tickets.splice(index, 1);
+            balance += 1000;
+            playClick();
+            updateDisplay();
+        }
+
+        function draw() {
+            if (tickets.length === 0 || isDrawn || isDrawing) return;
+
+            isDrawing = true;
+            updateDisplay();
+
+            // 드럼롤 효과 시작
+            document.getElementById('winning-numbers').classList.add('drumroll');
+            const drumrollInterval = playDrumroll();
+
+            stats.games++;
+            stats.spent += tickets.length * 1000;
+
+            // 당첨 번호 생성
+            const allNumbers = [];
+            while (allNumbers.length < 7) {
+                const num = Math.floor(Math.random() * 45) + 1;
+                if (!allNumbers.includes(num)) {
+                    allNumbers.push(num);
+                }
+            }
+            winningNumbers = allNumbers.slice(0, 6).sort((a, b) => a - b);
+            bonusNumber = allNumbers[6];
+
+            // 드럼롤 후 공 표시
+            setTimeout(() => {
+                clearInterval(drumrollInterval);
+                document.getElementById('winning-numbers').classList.remove('drumroll');
+
+                // 애니메이션으로 번호 표시
+                winningNumbers.forEach((num, i) => {
+                    setTimeout(() => {
+                        const ball = document.getElementById(`win${i + 1}`);
+                        ball.textContent = num;
+                        ball.className = `winning-ball ${getRangeClass(num)} bounce show`;
+                        playBallDrop();
+                    }, i * 500);
+                });
+
+                // 플러스 표시
+                setTimeout(() => {
+                    document.getElementById('plus').classList.add('show');
+                }, 3000);
+
+                // 보너스 번호
+                setTimeout(() => {
+                    const ball = document.getElementById('win-bonus');
+                    ball.textContent = bonusNumber;
+                    ball.className = `winning-ball ${getRangeClass(bonusNumber)} bounce show`;
+                    playBallDrop();
+                }, 3500);
+
+                // 결과
+                setTimeout(() => {
+                    isDrawn = true;
+                    isDrawing = false;
+                    showResults();
+                }, 4500);
+            }, 2000);
+        }
+
+        function checkTicket(ticket) {
+            const matchCount = ticket.filter(n => winningNumbers.includes(n)).length;
+            const hasBonus = ticket.includes(bonusNumber);
+
+            let rank = 0;
+            if (matchCount === 6) rank = 1;
+            else if (matchCount === 5 && hasBonus) rank = 2;
+            else if (matchCount === 5) rank = 3;
+            else if (matchCount === 4) rank = 4;
+            else if (matchCount === 3) rank = 5;
+
+            return { matchCount, hasBonus, rank };
+        }
+
+        function showResults() {
+            let totalWin = 0;
+            let bestRank = 0;
+
+            tickets.forEach(ticket => {
+                const result = checkTicket(ticket);
+                if (result.rank) {
+                    totalWin += prizes[result.rank];
+                    if (!bestRank || result.rank < bestRank) {
+                        bestRank = result.rank;
+                    }
+                }
+            });
+
+            balance += totalWin;
+            stats.won += totalWin;
+
+            const resultDiv = document.getElementById('result');
+
+            if (totalWin > 0) {
+                resultDiv.className = 'result win show';
+                resultDiv.innerHTML = `
+                    <h3>🎊 ${bestRank}등 당첨! 🎊</h3>
+                    <p>총 ${tickets.length}장 중 당첨</p>
+                    <div class="prize">+${totalWin.toLocaleString()}원</div>
+                `;
+
+                playWin(bestRank);
+                createConfetti();
+                document.getElementById('main-container').classList.add('shake');
+                setTimeout(() => {
+                    document.getElementById('main-container').classList.remove('shake');
+                }, 500);
+            } else {
+                resultDiv.className = 'result lose show';
+                resultDiv.innerHTML = `
+                    <h3>😢 아쉽습니다</h3>
+                    <p>다음 기회에 도전하세요!</p>
+                `;
+                playLose();
+            }
+
+            updateDisplay();
+        }
+
+        function resetGame() {
+            isDrawn = false;
+            isDrawing = false;
+            tickets = [];
+            selectedNumbers = [];
+            winningNumbers = [];
+            bonusNumber = 0;
+
+            playClick();
+
+            // 당첨 번호 초기화
+            for (let i = 1; i <= 6; i++) {
+                const ball = document.getElementById(`win${i}`);
+                ball.textContent = '?';
+                ball.className = 'winning-ball placeholder';
+            }
+            const bonusBall = document.getElementById('win-bonus');
+            bonusBall.textContent = '?';
+            bonusBall.className = 'winning-ball placeholder';
+            document.getElementById('plus').classList.remove('show');
+
+            document.getElementById('result').className = 'result';
+            document.getElementById('winning-numbers').classList.remove('drumroll');
+
+            updateDisplay();
+        }
+
+        // 시작
+        init();
+
+        // 첫 클릭시 오디오 컨텍스트 초기화
+        document.addEventListener('click', initAudio, { once: true });
+    </script>
+</body>
+</html>
